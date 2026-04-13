@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <title>미궁의 조각: Balance</title>
+    <style>
+        :root { --bg: #1a1a1a; --card-w: 142px; --card-h: 196px; --accent: #f1c40f; }
+        body { background: #000; color: white; font-family: 'Pretendard', sans-serif; margin: 0; display: flex; justify-content: center; align-items: center; overflow: hidden; font-size: 16px; min-height: 100vh; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+        #game-container { width: 1024px; height: 768px; background: #222; position: relative; border: 4px solid #444; transform-origin: center center; }
+        #rotate-notice { display: none; position: fixed; inset: 0; background: #111; color: #f7f7f7; z-index: 9999; align-items: center; justify-content: center; text-align: center; padding: 24px; box-sizing: border-box; font-size: 1.1rem; line-height: 1.6; }
+        
+        .scene { display: none; width: 100%; height: 100%; position: absolute; flex-direction: column; align-items: center; }
+        .active { display: flex; }
+        .hidden { display: none !important; }
+        .title-scene { justify-content: center; text-align: center; background: radial-gradient(circle at center, #2b2b2b 0%, #141414 70%); }
+        .title-main { font-size: 4rem; letter-spacing: 0.08em; margin: 0; color: #f5e6b2; text-shadow: 0 4px 18px rgba(0,0,0,0.6); }
+        .title-sub { margin-top: 8px; color: #d7d7d7; font-size: 1.1rem; }
+        .title-menu { margin-top: 34px; display: flex; gap: 22px; }
+        .menu-btn { padding: 16px 34px; min-width: 180px; font-size: 1.05rem; font-weight: 700; border-radius: 10px; border: 2px solid #767676; background: #2f2f2f; color: white; cursor: pointer; margin: 0 4px; }
+        .menu-btn.primary { border-color: #f1c40f; background: #5f4b10; }
+        .prologue-box { width: 86%; max-width: 860px; margin-top: 120px; background: rgba(0,0,0,0.45); border: 1px solid #666; border-radius: 14px; padding: 28px; text-align: left; }
+        .prologue-name { color: #f1c40f; font-weight: 700; margin-bottom: 8px; }
+        .prologue-text { font-size: 1.24rem; line-height: 1.7; min-height: 130px; }
+        .heritage-grid { width: 92%; max-width: 960px; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 18px; }
+        .heritage-card { width: 280px; min-height: 220px; background: #2f3f4b; border: 2px solid #7f8c8d; border-radius: 12px; padding: 14px; cursor: pointer; box-sizing: border-box; text-align: left; }
+        .heritage-card:hover { border-color: #f1c40f; transform: translateY(-4px); transition: 0.2s; }
+        .heritage-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+        .heritage-good { color: #55efc4; font-size: 0.95rem; margin-bottom: 6px; }
+        .heritage-bad { color: #fab1a0; font-size: 0.95rem; }
+
+        /* 상단 스테이지 표시 */
+        .stage-header { width: 100%; height: 60px; background: #333; display: flex; justify-content: flex-end; align-items: center; padding-right: 40px; box-sizing: border-box; font-size: 2rem; font-weight: bold; }
+
+        /* 맵 시스템 */
+        #map-canvas { background: #1a1a1a; cursor: crosshair; border: 1px solid #555; }
+        .map-hint { color: #ccc; margin-top: 6px; font-size: 0.9rem; }
+        
+        /* 전투 UI 배치 (이미지 가이드 반영) */
+        .battle-main { display: flex; justify-content: space-around; align-items: center; width: 100%; height: 380px; position: relative; padding-top: 30px; }
+        .character { text-align: center; position: relative; }
+        .avatar { width: 132px; height: 132px; background: #444; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3.2rem; margin: 0 auto; border: 2px solid #666; }
+        .monster-avatar { background: #2980b9; border-radius: 20px; font-size: 4.2rem; }
+        .enemy-team { display: flex; gap: 10px; align-items: flex-end; min-height: 260px; }
+        .enemy-card { width: 150px; padding: 8px; border: 2px solid #666; border-radius: 10px; background: #243447; text-align: center; }
+        .enemy-card.alive-target { border-color: #f1c40f; }
+        .enemy-card.dead { opacity: 0.35; filter: grayscale(0.85); }
+        .enemy-name { font-size: 0.92rem; color: #dfe6e9; margin-bottom: 3px; }
+        .enemy-intent { font-size: 0.98rem; color: #fab1a0; margin-bottom: 4px; font-weight: 700; }
+        .target-btn { margin-top: 6px; padding: 6px 8px; font-size: 0.78rem; border-radius: 6px; border: 1px solid #777; background: #2f2f2f; color: #fff; cursor: pointer; touch-action: manipulation; }
+        
+        .intent-bubble { position: absolute; top: -60px; width: 100%; text-align: center; font-size: 1.7rem; color: #ff7675; font-weight: bold; }
+        .hp-bar-outer { width: 210px; height: 22px; background: #444; border: 2px solid #fff; margin-top: 10px; border-radius: 10px; overflow: hidden; }
+        .hp-bar-inner { height: 100%; background: #2ecc71; transition: width 0.3s; }
+        .status-effects { display: flex; justify-content: center; gap: 8px; margin-top: 6px; font-size: 1rem; min-height: 24px; }
+        .buff { color: #55efc4; } .debuff { color: #fab1a0; }
+
+        /* 하단 카드 영역 */
+        .hand-container { position: absolute; bottom: 78px; width: 100%; display: flex; justify-content: center; align-items: flex-end; gap: 10px; padding: 0 180px; box-sizing: border-box; touch-action: pan-x; overscroll-behavior-x: contain; }
+        .deck-count { position: absolute; bottom: 82px; left: 38px; text-align: center; z-index: 2; }
+        .grave-count { position: absolute; bottom: 82px; right: 38px; text-align: center; z-index: 2; }
+        .pile-text { font-size: 1.3rem; font-weight: bold; margin-top: 8px; }
+
+        .card { width: var(--card-w); min-width: var(--card-w); height: var(--card-h); background: #34495e; border: 3px solid #bdc3c7; border-radius: 10px; padding: 14px; cursor: pointer; transition: 0.2s; position: relative; box-sizing: border-box; touch-action: manipulation; }
+        .card:hover { transform: translateY(-20px); border-color: var(--accent); }
+        .card:active { transform: translateY(-8px) scale(0.99); }
+        .card.disabled { filter: grayscale(0.5); opacity: 0.6; cursor: not-allowed; }
+        .card.curse { background: #4d0d0d; border-color: #e74c3c; }
+        .card-name { font-weight: bold; font-size: 1rem; border-bottom: 1px solid #555; padding-bottom: 5px; margin-bottom: 8px; text-align: center;}
+        .card-tag { font-size: 0.78rem; color: #f1c40f; text-align: center; margin-bottom: 6px; font-weight: 700; }
+        .card-desc { font-size: 0.86rem; color: #ddd; text-align: center; line-height: 1.35; }
+        .card-cost { position: absolute; top: -10px; left: -10px; background: #2980b9; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1rem; font-weight: bold; border: 2px solid #fff; }
+
+        .battle-controls { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; display: flex; justify-content: space-between; align-items: center; pointer-events: none; background: rgba(0,0,0,0.45); border-top: 1px solid #555; padding: 10px 28px; box-sizing: border-box; }
+        .end-turn-btn { padding: 16px 30px; min-width: 160px; min-height: 56px; font-size: 1.15rem; font-weight: 700; background: #d35400; color: white; border: none; border-radius: 10px; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+        .energy-display { font-size: 1.35rem; font-weight: bold; color: #f1c40f; background: rgba(0,0,0,0.35); border: 1px solid #555; border-radius: 8px; padding: 10px 16px; }
+        .target-manual { color: #81ecec !important; }
+        .target-auto { color: #ffeaa7 !important; }
+
+        /* 이벤트/안내창 */
+        .overlay { display: none; position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.85); z-index: 100; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .reward-panel { display: none; width: 92%; max-width: 900px; margin-top: 14px; }
+        .reward-cards { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+        .reward-cards .card { transform: none; }
+        .reward-cards .card:hover { transform: translateY(-8px); }
+        .reward-cards .card.selected { border-color: #f1c40f; box-shadow: 0 0 0 3px rgba(241, 196, 15, 0.35); }
+        .rarity-common { color: #dfe6e9; }
+        .rarity-uncommon { color: #55efc4; }
+        .rarity-rare { color: #fdcb6e; }
+
+        /* 모바일 가로 플레이 권장 */
+        @media (max-width: 1024px), (max-height: 768px) {
+            body { padding: 0; }
+            #game-container { margin: 0; border-width: 2px; }
+            .menu-btn { padding: 18px 34px; min-height: 58px; }
+            .card { min-height: 208px; }
+            .hand-container { gap: 12px; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; padding: 0 120px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+            .hand-container .card { scroll-snap-align: center; }
+            .battle-controls { padding: 10px 16px; }
+            .end-turn-btn { min-width: 170px; min-height: 58px; }
+        }
+        @media (max-width: 780px) {
+            .hand-container { padding: 0 90px; }
+            .deck-count, .grave-count { bottom: 88px; }
+            .energy-display { font-size: 1.15rem; padding: 8px 10px; }
+            .end-turn-btn { font-size: 1rem; min-width: 148px; }
+        }
+        @media (max-width: 900px) and (orientation: portrait) {
+            #rotate-notice { display: flex; }
+            #game-container { visibility: hidden; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="rotate-notice">모바일에서는 가로 모드에서 플레이해주세요.<br>기기를 회전하면 게임이 자동으로 맞춰집니다.</div>
+<div id="game-container">
+    <div id="stage-header" class="stage-header hidden">막/스테이지 : <span id="display-stage">1막 1/16</span> · 자원 <span id="gold-val">99</span> · 단서 <span id="insight-cnt">0</span> · 지지체계 <span id="companion-name">없음</span></div>
+
+    <div id="title-scene" class="scene title-scene active">
+        <h1 class="title-main">미궁의 조각</h1>
+        <div class="title-sub">Fragments of Balance</div>
+        <div class="title-menu">
+            <button class="menu-btn primary" id="start-btn">모험 시작</button>
+            <button class="menu-btn" id="creator-btn">제작자</button>
+        </div>
+    </div>
+
+    <div id="prologue-scene" class="scene">
+        <div class="prologue-box">
+            <div class="prologue-name">생활 안내자</div>
+            <div id="prologue-text" class="prologue-text"></div>
+            <button class="menu-btn primary" id="prologue-next-btn" style="margin-top: 12px;">다음</button>
+        </div>
+    </div>
+
+    <div id="heritage-scene" class="scene" style="justify-content: center;">
+        <h2 style="margin-top: 80px;">가족력을 선택하세요</h2>
+        <p style="margin: 8px 0 0; color:#d0d0d0;">좋은 점과 어려움이 함께 옵니다. 어느 면을 감당할지 선택하세요.</p>
+        <div id="heritage-grid" class="heritage-grid"></div>
+    </div>
+
+    <div id="map-scene" class="scene">
+        <h2 style="margin-top:20px">미궁의 경로를 선택하십시오</h2>
+        <div style="margin-bottom: 8px; display:flex; gap:8px; align-items:center;">
+            <label for="vision-range">시야 범위</label>
+            <select id="vision-range" style="padding:4px 8px; border-radius:6px;">
+                <option value="2">근거리</option>
+                <option value="3" selected>보통</option>
+                <option value="4">넓게</option>
+            </select>
+        </div>
+        <canvas id="map-canvas" width="840" height="620"></canvas>
+        <div class="map-hint">가까운 미래만 보입니다. 지나온 길은 뒤돌아볼 수만 있고, 다시 걷지는 못합니다.</div>
+    </div>
+
+    <div id="battle-scene" class="scene">
+        <div class="battle-main">
+            <div class="character" id="player-area">
+                <div class="avatar">👤</div>
+                <div class="hp-bar-outer"><div id="p-hp-fill" class="hp-bar-inner"></div></div>
+                <div id="p-hp-text">70/70</div>
+                <div class="status-effects" id="p-status"></div>
+                <div id="p-shield" style="color: #3498db; font-weight: bold; margin-top: 5px;"></div>
+            </div>
+
+            <div class="character" id="enemy-area">
+                <div id="enemy-team" class="enemy-team"></div>
+            </div>
+        </div>
+
+        <div class="battle-controls">
+            <div class="energy-display">에너지: <span id="energy-val">3</span>/3</div>
+            <div id="target-lock-display" class="energy-display" style="font-size:1.05rem; color:#81ecec;">타깃: 자동</div>
+            <button class="end-turn-btn" onclick="endTurn()">턴 종료</button>
+        </div>
+        <div id="battle-note" style="position:absolute; bottom: 192px; left: 50%; transform: translateX(-50%); min-height: 24px; color:#ffeaa7; font-size:1rem; font-weight:600;"></div>
+
+        <div class="deck-count">
+            <div style="font-size: 3rem">📦</div>
+            <div class="pile-text">뽑을 덱 : <span id="deck-cnt">0</span></div>
+        </div>
+
+        <div class="hand-container" id="hand"></div>
+
+        <div class="grave-count">
+            <div style="font-size: 3rem">🪦</div>
+            <div class="pile-text">무덤 덱 : <span id="grave-cnt">0</span></div>
+        </div>
+    </div>
+
+    <div id="overlay" class="overlay">
+        <h1 id="overlay-title">결과</h1>
+        <p id="overlay-msg" style="max-width: 600px; margin: 20px 0;"></p>
+        <div id="reward-panel" class="reward-panel">
+            <h3 style="margin-bottom: 12px;">새로운 인식의 조각 1장을 선택하세요</h3>
+            <div id="reward-cards" class="reward-cards"></div>
+        </div>
+        <button class="end-turn-btn" id="overlay-btn" style="position: static">계속하기</button>
+    </div>
+</div>
+
+<script>
+// --- 데이터베이스 ---
+const CARD_POOL = [
+    { name: "단호한 거절", category: "일반공격", type: "attack", cost: 1, val: 8, desc: "피해 8." },
+    { name: "경계 세우기", category: "일반공격", type: "attack_block", cost: 1, val: 7, block: 3, desc: "피해 7, 방어도 3." },
+    { name: "호흡 고르기", category: "방어", type: "block", cost: 1, val: 8, desc: "방어도 8." },
+    { name: "지지 요청", category: "방어", type: "block_draw", cost: 1, val: 6, desc: "방어도 6, 카드 1장 뽑기." },
+    { name: "지원망 연결", category: "버프", type: "focus_up", cost: 1, val: 1, desc: "집중 +1. 이번 전투 동안 공격력이 증가합니다." },
+    { name: "수면 회복", category: "버프", type: "gain_energy", cost: 0, val: 1, desc: "에너지 +1." },
+    { name: "왜곡 직시", category: "디버프", type: "apply_weak", cost: 1, val: 2, desc: "적에게 약화 2." },
+    { name: "단서 기록", category: "디버프", type: "block_and_weak", cost: 1, val: 1, block: 5, desc: "방어도 5, 적에게 약화 1." },
+    { name: "균형 타격", category: "일반공격", type: "attack", cost: 1, val: 10, desc: "피해 10." },
+    { name: "가드 업", category: "방어", type: "block", cost: 1, val: 12, desc: "방어도 12." },
+    { name: "마음 다잡기", category: "버프", type: "focus_up", cost: 1, val: 2, desc: "집중 +2." },
+    { name: "속도 조절", category: "디버프", type: "apply_weak", cost: 1, val: 1, desc: "적 전체에게 약화 1." },
+    { name: "취기로 밀어붙이기", category: "고위험행동", type: "burst_attack", cost: 2, val: 14, desc: "피해 14. 다음 턴 약화 1." },
+    { name: "정신 번쩍", category: "고위험행동", type: "steady_strike", cost: 1, val: 10, desc: "피해 10, 자신의 약화 1 감소." },
+    { name: "한 잔의 착각", category: "고위험행동", type: "temptation", cost: 0, val: 20, desc: "피해 20. [갈망] 카드 1장을 버린 더미에 추가." }
+];
+const CURSE_CARD = { name: "갈망", type: "장해", cost: 1, isCurse: true, desc: "사용할 수 없습니다. 손패를 흐립니다." };
+const FAMILY_HISTORY_OPTIONS = [
+    {
+        key: "sensitive",
+        name: "예민한 감수성",
+        good: "전투 시작 시 집중 +1.",
+        bad: "최대 체력 -6.",
+        apply: (s) => { s.maxHp -= 6; s.hp = Math.min(s.hp, s.maxHp); },
+        onBattleStart: (s) => { s.focus += 1; }
+    },
+    {
+        key: "high_reactivity",
+        name: "강한 자극 반응",
+        good: "전투마다 첫 고위험행동 카드의 비용 -1.",
+        bad: "첫 고위험행동 사용 시 [갈망] 1장 추가.",
+        apply: () => {},
+        onBattleStart: (s) => { s.firstRiskDiscountUsed = false; }
+    },
+    {
+        key: "recovery_resilience",
+        name: "회복 탄력성",
+        good: "회복 거점 효과 강화(체력 +8, 갈망 1장 추가 정리).",
+        bad: "전투 시작 드로우 -1.",
+        apply: () => {},
+        onBattleStart: () => {}
+    }
+];
+const PROLOGUE_LINES = [
+    "응애! 당신은 작은 생명으로 태어났고, 보호와 관계 속에서 자라났습니다.",
+    "시간은 흘러 성인이 되었습니다. 선택은 늘 당신의 몫이었고, 피로도 늘 당신의 몫이었습니다.",
+    "생활 안내자: 사람은 누구나 흔들립니다. 중요한 건 혼자 버티는 의지가 아니라, 다시 균형을 찾는 방법입니다.",
+    "생활 안내자: 시작 전에 당신의 가족력 한 단면을 받아들이세요. 장점과 부담은 함께 옵니다."
+];
+const INSIGHT_POOL = [
+    { key: "breath_routine", name: "호흡 루틴", desc: "전투 시작 시 방어도 +4.", onBattleStart: (s) => { s.shield += 4; } },
+    { key: "observation_note", name: "관찰 일지", desc: "전투 시작 시 카드 1장 추가 드로우, 시작 에너지 -1.", onBattleStart: (s) => { s.energy = Math.max(0, s.energy - 1); s.pendingExtraDraw = (s.pendingExtraDraw || 0) + 1; } },
+    { key: "safe_contact", name: "안전 연락망", desc: "체력이 40% 이하일 때 전투당 1회 방어도 +12.", onBattleStart: (s) => { s.safeContactUsed = false; } },
+    { key: "sleep_rhythm", name: "수면 리듬표", desc: "턴 종료 시 손패가 0장이면 체력 2 회복.", onTurnEnd: (s) => { if (s.hand.length === 0) s.hp = Math.min(s.maxHp, s.hp + 2); } },
+    { key: "boundary_note", name: "경계선 메모", desc: "고위험행동 피해 +2, 50% 확률로 갈망 1장 추가." },
+    { key: "emotion_meter", name: "감정 온도계", desc: "약화 상태일 때 받는 피해 25% 감소." },
+    { key: "short_walk", name: "짧은 산책 습관", desc: "2턴마다 에너지 +1.", onTurnStart: (s) => { if (s.turnCount % 2 === 0) s.energy += 1; } },
+    { key: "support_compass", name: "지원 나침반", desc: "회복 거점에서 갈망 1장 추가 정리." },
+    { key: "reality_check", name: "현실 점검표", desc: "디버프 카드 효과 +1, 공격 카드 피해 -1." },
+    { key: "restart_token", name: "재시작 선언문", desc: "전투당 1회 치명타를 체력 1로 버티고 갈망 2장 추가.", onBattleStart: (s) => { s.restartUsed = false; } }
+];
+const SUPPORT_COMPANIONS = [
+    { key: "calm_bird", name: "숨결새", desc: "턴 종료 시 적 1체에 피해 2.", onTurnEnd: (s) => { const t = s.enemies.find(e => e.hp > 0); if (t) t.hp = Math.max(0, t.hp - 2); } },
+    { key: "warm_dog", name: "온기개", desc: "턴 종료 시 체력 1 회복.", onTurnEnd: (s) => { s.hp = Math.min(s.maxHp, s.hp + 1); } },
+    { key: "focus_cat", name: "집중묘", desc: "전투 시작 시 집중 +1.", onBattleStart: (s) => { s.focus += 1; } },
+    { key: "supply_fox", name: "보급여우", desc: "턴 종료 시 3턴마다 에너지 +1.", onTurnStart: (s) => { if (s.turnCount % 3 === 0) s.energy += 1; } },
+    { key: "guard_turtle", name: "수호거북", desc: "전투 시작 시 방어도 +6.", onBattleStart: (s) => { s.shield += 6; } }
+];
+const NORMAL_ENEMY_POOL = [
+    { name: "불안의 그림자", icon: "👤", hpMul: 1.0, atkMul: 1.0 },
+    { name: "충동 파편", icon: "🕳️", hpMul: 0.9, atkMul: 1.2 },
+    { name: "회피의 안개", icon: "🌫️", hpMul: 1.1, atkMul: 0.9 },
+    { name: "고립의 메아리", icon: "🔇", hpMul: 1.0, atkMul: 1.1 }
+];
+const ELITE_ENEMY_POOL = [
+    { name: "왜곡 관리자", icon: "👹", hpMul: 1.2, atkMul: 1.1 },
+    { name: "야간 유혹자", icon: "🦇", hpMul: 1.0, atkMul: 1.25 },
+    { name: "무감각 집행자", icon: "🪓", hpMul: 1.35, atkMul: 0.9 }
+];
+const SHOP_CARD_OFFERS = [
+    { rarity: "common", card: { name: "현실 고정", category: "방어", type: "block", cost: 1, val: 11, desc: "방어도 11." }, price: 45 },
+    { rarity: "uncommon", card: { name: "지원 요청", category: "버프", type: "gain_energy", cost: 0, val: 2, desc: "에너지 +2." }, price: 60 },
+    { rarity: "rare", card: { name: "시선 돌리기", category: "디버프", type: "apply_weak", cost: 1, val: 3, desc: "적 전체에게 약화 3." }, price: 70 },
+    { rarity: "common", card: { name: "단단한 하루", category: "방어", type: "block_draw", cost: 1, val: 8, desc: "방어도 8, 카드 1장 뽑기." }, price: 55 },
+    { rarity: "uncommon", card: { name: "버티는 선택", category: "일반공격", type: "attack_block", cost: 1, val: 9, block: 4, desc: "피해 9, 방어도 4." }, price: 65 }
+];
+const SHOP_RESTOCK_TABLE = {
+    card: { common: 0.6, uncommon: 0.3, rare: 0.1 },
+    insight: { common: 0.65, uncommon: 0.25, rare: 0.1 }
+};
+
+// --- 게임 상태 ---
+let state = {
+    hp: 70, maxHp: 70, shield: 0, energy: 3, floor: 0, act: 1, gold: 99,
+    deck: [], hand: [], grave: [],
+    weak: 0, focus: 0,
+    enemies: [],
+    enemy: null,
+    map: [], currentNode: null,
+    turnNote: "",
+    familyHistory: null,
+    firstRiskDiscountUsed: false,
+    insights: [],
+    companion: null,
+    turnCount: 0,
+    pendingExtraDraw: 0,
+    safeContactUsed: false,
+    restartUsed: false,
+    selectedEnemyIdx: 0,
+    mapVisionRange: 3,
+    shopStates: {}
+};
+let rewardChoices = [];
+let selectedRewardIdx = -1;
+let prologueIndex = 0;
+let supportChoices = [];
+let targetMode = "auto";
+
+// --- 트리 맵 시스템 ---
+function initMap() {
+    const rows = 16;
+    const cols = 3;
+    state.map = [];
+    for (let r = 0; r < rows; r++) {
+        let row = [];
+        for (let c = 0; c < cols; c++) {
+            const rand = Math.random();
+            row.push({ 
+                id: `${r}-${c}`, r, c, 
+                type: r === rows - 1 ? 'boss' : (rand > 0.9 ? 'elite' : (rand > 0.76 ? 'shop' : (rand > 0.58 ? 'center' : 'battle'))),
+                visited: false,
+                x: 170 + c * 250, y: 560 - r * 32
+            });
+        }
+        state.map.push(row);
+    }
+    buildMapConnections();
+    drawMap();
+}
+
+function buildMapConnections() {
+    const rows = state.map.length;
+    if (rows === 0) return;
+    const cols = state.map[0].length;
+
+    for (let r = 0; r < rows - 1; r++) {
+        for (let c = 0; c < cols; c++) {
+            const candidates = [0, 1, 2].filter(nc => Math.abs(c - nc) <= 1);
+            const picked = candidates.filter(() => Math.random() > 0.45);
+            state.map[r][c].next = picked.length > 0 ? picked : [candidates[Math.floor(Math.random() * candidates.length)]];
+        }
+    }
+
+    for (let r = 1; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            let hasIncoming = false;
+            for (let pc = 0; pc < cols; pc++) {
+                if (state.map[r - 1][pc].next.includes(c)) {
+                    hasIncoming = true;
+                    break;
+                }
+            }
+            if (!hasIncoming) {
+                const possiblePrev = [0, 1, 2].filter(pc => Math.abs(pc - c) <= 1);
+                const chosenPrev = possiblePrev[Math.floor(Math.random() * possiblePrev.length)];
+                state.map[r - 1][chosenPrev].next.push(c);
+                state.map[r - 1][chosenPrev].next = [...new Set(state.map[r - 1][chosenPrev].next)];
+            }
+        }
+    }
+}
+
+function drawMap() {
+    const canvas = document.getElementById('map-canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0,0,840,620);
+
+    const currentRow = state.currentNode ? state.currentNode.r : -1;
+    const visibleStart = currentRow < 0 ? 0 : currentRow;
+    const visibleEnd = Math.min(state.map.length - 1, visibleStart + state.mapVisionRange);
+
+    // 선 그리기 (근미래만 표시)
+    ctx.strokeStyle = "#555";
+    ctx.lineWidth = 2;
+    for(let r=0; r < state.map.length-1; r++){
+        if (r < visibleStart || r > visibleEnd) continue;
+        for(let c=0; c < 3; c++){
+            state.map[r][c].next.forEach(nc => {
+                if (r + 1 > visibleEnd) return;
+                ctx.beginPath();
+                ctx.moveTo(state.map[r][c].x, state.map[r][c].y);
+                ctx.lineTo(state.map[r+1][nc].x, state.map[r+1][nc].y);
+                ctx.stroke();
+            });
+        }
+    }
+
+    // 노드 그리기
+    state.map.forEach((row, r) => {
+        if (r < visibleStart || r > visibleEnd) return;
+        row.forEach(node => {
+            ctx.fillStyle = node.visited ? "#2ecc71" : "#444";
+            if (state.currentNode && state.currentNode.r + 1 === node.r && state.currentNode.next.includes(node.c)) {
+                ctx.fillStyle = "#f1c40f"; // 이동 가능한 노드 강조
+            }
+            if (!state.currentNode && node.r === 0) ctx.fillStyle = "#f1c40f"; // 시작 노드
+
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, 18, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = "#fff";
+            ctx.font = "15px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const icon = node.type === 'battle' ? "⚔️" : (node.type === 'center' ? "🏥" : (node.type === 'elite' ? "👹" : (node.type === 'shop' ? "🛒" : "☠️")));
+            ctx.fillText(icon, node.x, node.y + 1);
+        });
+    });
+
+    canvas.onclick = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        state.map.flat().forEach(node => {
+            if (node.r < visibleStart || node.r > visibleEnd) return;
+            const dist = Math.hypot(node.x - mx, node.y - my);
+            if(dist < 18) {
+                // 이동 로직: 첫 층이거나 현재 노드와 연결된 위층인 경우만
+                if(!state.currentNode && node.r === 0) startNode(node);
+                else if(state.currentNode && node.r === state.currentNode.r + 1 && state.currentNode.next.includes(node.c)) startNode(node);
+            }
+        });
+    };
+}
+
+function startNode(node) {
+    state.currentNode = node;
+    state.floor = node.r;
+    node.visited = true;
+    if(node.type === 'battle' || node.type === 'elite' || node.type === 'boss') startBattle(node.type);
+    else if (node.type === 'center') openCenter();
+    else openShop();
+}
+
+function aliveEnemies() {
+    return state.enemies.filter(e => e.hp > 0);
+}
+
+function primaryEnemy() {
+    const alive = aliveEnemies();
+    if (alive.length === 0) {
+        state.enemy = null;
+        targetMode = "auto";
+        return state.enemy;
+    }
+    if (state.enemies[state.selectedEnemyIdx] && state.enemies[state.selectedEnemyIdx].hp > 0) {
+        state.enemy = state.enemies[state.selectedEnemyIdx];
+        return state.enemy;
+    }
+    targetMode = "auto";
+    state.selectedEnemyIdx = state.enemies.findIndex(e => e.hp > 0);
+    state.enemy = state.enemies[state.selectedEnemyIdx];
+    return state.enemy;
+}
+
+function damagePrimaryEnemy(amount) {
+    const target = primaryEnemy();
+    if (!target) return;
+    target.hp = Math.max(0, target.hp - Math.max(0, amount));
+}
+
+function applyWeakToEnemies(amount) {
+    aliveEnemies().forEach(e => { e.weak += amount; });
+}
+
+function totalEnemyIntentDamage() {
+    return aliveEnemies().reduce((sum, e) => {
+        if (e.intentType === "debuff") return sum;
+        const base = e.intentType === "heavy" ? Math.floor(e.atk * 1.4) : e.atk;
+        return sum + Math.max(1, e.weak > 0 ? Math.floor(base * 0.75) : base);
+    }, 0);
+}
+
+function rollEnemyIntent(enemy) {
+    const r = Math.random();
+    if (r < 0.2) return { type: "debuff", icon: "💢", value: 1 };
+    if (r < 0.45) return { type: "heavy", icon: "🪓", value: Math.floor(enemy.atk * 1.4) };
+    return { type: "attack", icon: "⚔️", value: enemy.atk };
+}
+
+function rerollEnemyIntents() {
+    state.enemies.forEach(e => {
+        if (e.hp <= 0) return;
+        const intent = rollEnemyIntent(e);
+        e.intentType = intent.type;
+        e.intentIcon = intent.icon;
+        e.intentValue = intent.value;
+    });
+}
+
+// --- 전투 엔진 ---
+function startBattle(nodeType) {
+    const actScale = 1 + (state.act - 1) * 0.45;
+    state.enemies = [];
+    if (nodeType === "boss") {
+        state.enemies.push({
+            name: `제${state.act}막 보스`,
+            icon: "☠️",
+            maxHp: Math.floor(150 * actScale),
+            hp: Math.floor(150 * actScale),
+            atk: Math.floor(16 * actScale),
+                weak: 0,
+                intentType: "attack",
+                intentIcon: "⚔️",
+                intentValue: Math.floor(16 * actScale)
+        });
+    } else {
+        const count = 1 + Math.floor(Math.random() * 3);
+        const pool = nodeType === "elite" ? ELITE_ENEMY_POOL : NORMAL_ENEMY_POOL;
+        const baseHp = nodeType === "elite" ? Math.floor((75 + state.floor * 8) * actScale) : Math.floor((42 + state.floor * 6) * actScale);
+        const baseAtk = nodeType === "elite" ? Math.floor((10 + state.floor) * actScale) : Math.floor((7 + Math.floor(state.floor / 2)) * actScale);
+        for (let i = 0; i < count; i++) {
+            const t = pool[Math.floor(Math.random() * pool.length)];
+            state.enemies.push({
+                name: t.name,
+                icon: t.icon,
+                maxHp: Math.max(18, Math.floor(baseHp * t.hpMul)),
+                hp: Math.max(18, Math.floor(baseHp * t.hpMul)),
+                atk: Math.max(4, Math.floor(baseAtk * t.atkMul)),
+                weak: 0,
+                intentType: "attack",
+                intentIcon: "⚔️",
+                intentValue: Math.max(4, Math.floor(baseAtk * t.atkMul))
+            });
+        }
+    }
+    state.selectedEnemyIdx = state.enemies.findIndex(e => e.hp > 0);
+    targetMode = "auto";
+    rerollEnemyIntents();
+    primaryEnemy();
+    state.weak = 0;
+    state.focus = 0;
+    state.energy = 3;
+    state.turnNote = "";
+    state.firstRiskDiscountUsed = false;
+    state.turnCount = 1;
+    const mergedDeck = [...state.deck, ...state.hand, ...state.grave];
+    state.hand = [];
+    state.grave = [];
+    state.deck = mergedDeck; // 전투 간 덱/손패/무덤 카드 보존
+    if (state.familyHistory && state.familyHistory.onBattleStart) state.familyHistory.onBattleStart(state);
+    state.insights.forEach(ins => { if (ins.onBattleStart) ins.onBattleStart(state); });
+    if (state.companion && state.companion.onBattleStart) state.companion.onBattleStart(state);
+    shuffle(state.deck);
+    let openingDraw = 5;
+    if (state.familyHistory && state.familyHistory.key === "recovery_resilience") openingDraw = 4;
+    draw(openingDraw + (state.pendingExtraDraw || 0));
+    state.pendingExtraDraw = 0;
+    showScene('battle-scene');
+    updateUI();
+}
+
+function draw(n) {
+    for(let i=0; i<n; i++) {
+        if(state.deck.length === 0) { state.deck = [...state.grave]; state.grave = []; shuffle(state.deck); }
+        if(state.deck.length > 0) state.hand.push(state.deck.pop());
+    }
+}
+
+function playCard(i) {
+    const card = state.hand[i];
+    let actualCost = card.cost;
+    if (state.familyHistory && state.familyHistory.key === "high_reactivity" && card.category === "고위험행동" && !state.firstRiskDiscountUsed) {
+        actualCost = Math.max(0, card.cost - 1);
+    }
+    if(card.isCurse || state.energy < actualCost) return;
+
+    state.energy -= actualCost;
+    let power = card.val || 0;
+    if(state.weak > 0) power = Math.floor(power * 0.75);
+    if (card.category === "일반공격" || card.category === "고위험행동") power += state.focus;
+    if (state.insights.some(ins => ins.key === "boundary_note") && card.category === "고위험행동") power += 2;
+    if (state.insights.some(ins => ins.key === "reality_check") && (card.category === "일반공격" || card.category === "고위험행동")) power -= 1;
+    if (state.insights.some(ins => ins.key === "reality_check") && card.category === "디버프") power += 1;
+    power = Math.max(0, power);
+
+    if(card.type === "attack") {
+        damagePrimaryEnemy(power);
+    } else if(card.type === "attack_block") {
+        damagePrimaryEnemy(power);
+        state.shield += card.block || 0;
+    } else if(card.type === "block") {
+        state.shield += card.val;
+    } else if(card.type === "block_draw") {
+        state.shield += card.val;
+        draw(1);
+    } else if(card.type === "focus_up") {
+        state.focus += card.val;
+    } else if(card.type === "gain_energy") {
+        state.energy += card.val;
+    } else if(card.type === "apply_weak") {
+        applyWeakToEnemies(power);
+    } else if(card.type === "block_and_weak") {
+        state.shield += card.block || 0;
+        applyWeakToEnemies(power);
+    } else if(card.type === "burst_attack") {
+        damagePrimaryEnemy(power);
+        state.weak += 1;
+    } else if(card.type === "steady_strike") {
+        damagePrimaryEnemy(power);
+        state.weak = Math.max(0, state.weak - 1);
+    } else if(card.type === "temptation") {
+        damagePrimaryEnemy(power);
+        state.grave.push({...CURSE_CARD});
+    }
+    if (state.familyHistory && state.familyHistory.key === "high_reactivity" && card.category === "고위험행동" && !state.firstRiskDiscountUsed) {
+        state.firstRiskDiscountUsed = true;
+        state.grave.push({...CURSE_CARD});
+        state.turnNote = "강한 반응이 남아 [갈망] 카드가 추가되었습니다.";
+    }
+    if (state.insights.some(ins => ins.key === "boundary_note") && card.category === "고위험행동" && Math.random() < 0.5) {
+        state.grave.push({...CURSE_CARD});
+    }
+    primaryEnemy();
+
+    state.grave.push(state.hand.splice(i, 1)[0]);
+    updateUI();
+    if(aliveEnemies().length === 0) battleWin();
+}
+
+function endTurn() {
+    // 적의 공격
+    let dmg = totalEnemyIntentDamage();
+    
+    let actualDmg = Math.max(0, dmg - state.shield);
+    if (state.insights.some(ins => ins.key === "emotion_meter") && state.weak > 0) actualDmg = Math.floor(actualDmg * 0.75);
+    state.hp -= actualDmg;
+    if (state.hp <= 0 && state.insights.some(ins => ins.key === "restart_token") && !state.restartUsed) {
+        state.restartUsed = true;
+        state.hp = 1;
+        state.grave.push({...CURSE_CARD}, {...CURSE_CARD});
+        state.turnNote = "재시작 선언문이 발동했습니다.";
+    } else {
+        state.hp = Math.max(0, state.hp);
+    }
+    if (state.insights.some(ins => ins.key === "safe_contact") && !state.safeContactUsed && state.hp <= Math.floor(state.maxHp * 0.4)) {
+        state.safeContactUsed = true;
+        state.shield += 12;
+        state.turnNote = "안전 연락망이 작동해 방어도 +12.";
+    }
+
+    // 후반으로 갈수록 외부 유혹이 강해져 장해 카드가 누적됨
+    let cravingChance = 0.28 + (state.floor * 0.06);
+    if (state.currentNode && state.currentNode.type === "elite") cravingChance += 0.14;
+    if (state.currentNode && state.currentNode.type === "boss") cravingChance += 0.2;
+    cravingChance = Math.min(0.82, cravingChance);
+    if (Math.random() < cravingChance) {
+        state.grave.push({...CURSE_CARD});
+        state.turnNote = "흔들림이 스며들어 [갈망] 카드가 덱에 섞였습니다.";
+    } else {
+        state.turnNote = "";
+    }
+    
+    // 턴 종료 처리
+    state.shield = 0;
+    state.energy = 3;
+    if(state.weak > 0) state.weak--;
+    aliveEnemies().forEach(e => {
+        if (e.weak > 0) e.weak--;
+        if (e.intentType === "debuff") state.weak += (e.intentValue || 1);
+    });
+    state.turnCount += 1;
+    state.insights.forEach(ins => { if (ins.onTurnStart) ins.onTurnStart(state); });
+    if (state.companion && state.companion.onTurnStart) state.companion.onTurnStart(state);
+    
+    state.grave.push(...state.hand);
+    state.hand = [];
+    state.insights.forEach(ins => { if (ins.onTurnEnd) ins.onTurnEnd(state); });
+    if (state.companion && state.companion.onTurnEnd) state.companion.onTurnEnd(state);
+    primaryEnemy();
+    if (aliveEnemies().length === 0) {
+        battleWin();
+        return;
+    }
+    rerollEnemyIntents();
+    draw(5);
+    updateUI();
+    if(state.hp <= 0) gameOver();
+}
+
+// --- UI 업데이트 ---
+function updateUI() {
+    document.getElementById('display-stage').innerText = `${state.act}막 ${state.currentNode ? (state.currentNode.r + 1) : 1}/16`;
+    document.getElementById('gold-val').innerText = state.gold;
+    document.getElementById('insight-cnt').innerText = state.insights.length;
+    document.getElementById('companion-name').innerText = state.companion ? state.companion.name : "없음";
+    document.getElementById('p-hp-fill').style.width = (state.hp/state.maxHp*100) + "%";
+    document.getElementById('p-hp-text').innerText = `${state.hp}/${state.maxHp}`;
+    document.getElementById('energy-val').innerText = state.energy;
+    document.getElementById('deck-cnt').innerText = state.deck.length;
+    document.getElementById('grave-cnt').innerText = state.grave.length;
+    document.getElementById('p-shield').innerText = state.shield > 0 ? `방어도 +${state.shield}` : "";
+    document.getElementById('battle-note').innerText = state.turnNote;
+    
+    // 버프/디버프 표시
+    const pStatuses = [];
+    if (state.focus > 0) pStatuses.push(`<span class="buff">✨ 집중 ${state.focus}</span>`);
+    if (state.weak > 0) pStatuses.push(`<span class="debuff">💢 약화 ${state.weak}</span>`);
+    document.getElementById('p-status').innerHTML = pStatuses.join("");
+    const enemyTeamEl = document.getElementById('enemy-team');
+    enemyTeamEl.innerHTML = "";
+    const currentTarget = primaryEnemy();
+    const targetEl = document.getElementById('target-lock-display');
+    if (currentTarget) {
+        const idx = state.enemies.findIndex(e => e === currentTarget);
+        targetEl.classList.remove("target-auto", "target-manual");
+        targetEl.classList.add(targetMode === "manual" ? "target-manual" : "target-auto");
+        targetEl.innerText = `${targetMode === "manual" ? "🎯 타깃 고정" : "🔄 자동 전환"}: ${idx + 1}번 ${currentTarget.name}`;
+    } else {
+        targetEl.classList.remove("target-auto", "target-manual");
+        targetEl.classList.add("target-auto");
+        targetEl.innerText = "타깃: 없음";
+    }
+    state.enemies.forEach((e, idx) => {
+        const card = document.createElement('div');
+        const rawIntent = e.intentType === "heavy" ? Math.floor(e.atk * 1.4) : (e.intentValue || e.atk);
+        const intent = e.intentType === "debuff" ? (e.intentValue || 1) : Math.max(1, e.weak > 0 ? Math.floor(rawIntent * 0.75) : rawIntent);
+        card.className = `enemy-card ${e.hp <= 0 ? "dead" : ""} ${currentTarget === e ? "alive-target" : ""}`;
+        const hpRate = Math.max(0, (e.hp / e.maxHp) * 100);
+        card.innerHTML = `
+            <div class="enemy-name">${e.name}</div>
+            <div class="enemy-intent">${e.intentIcon || "⚔️"} ${intent}</div>
+            <div class="avatar monster-avatar">${e.icon}</div>
+            <div class="hp-bar-outer"><div class="hp-bar-inner" style="width:${hpRate}%"></div></div>
+            <div>${e.hp}/${e.maxHp}</div>
+            <div class="status-effects">${e.weak > 0 ? `<span class="debuff">💢 약화 ${e.weak}</span>` : ""}</div>
+        `;
+        if (e.hp > 0) {
+            card.style.cursor = "pointer";
+            card.onclick = () => {
+                state.selectedEnemyIdx = idx;
+                targetMode = "manual";
+                updateUI();
+            };
+            const tbtn = document.createElement('button');
+            tbtn.className = "target-btn";
+            tbtn.innerText = "타깃 지정";
+            tbtn.onclick = (ev) => {
+                ev.stopPropagation();
+                state.selectedEnemyIdx = idx;
+                targetMode = "manual";
+                updateUI();
+            };
+            card.appendChild(tbtn);
+        }
+        enemyTeamEl.appendChild(card);
+    });
+
+    const handEl = document.getElementById('hand');
+    handEl.innerHTML = '';
+    state.hand.forEach((c, i) => {
+        const div = document.createElement('div');
+        const displayCost = (state.familyHistory && state.familyHistory.key === "high_reactivity" && c.category === "고위험행동" && !state.firstRiskDiscountUsed) ? Math.max(0, c.cost - 1) : c.cost;
+        div.className = `card ${c.isCurse ? 'curse' : ''}`;
+        if(c.isCurse || displayCost > state.energy) div.classList.add('disabled');
+        div.innerHTML = `<div class="card-cost">${c.isCurse?'!':displayCost}</div><div class="card-tag">${c.category ? `[${c.category}]` : "[장해]"}</div><div class="card-name">${c.name}</div><div class="card-desc">${c.desc}</div>`;
+        div.onclick = () => playCard(i);
+        handEl.appendChild(div);
+    });
+}
+
+// --- 시스템 함수 ---
+function shuffle(a) { a.sort(() => Math.random() - 0.5); }
+function showScene(id) { document.querySelectorAll('.scene').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+
+function battleWin() {
+    if(state.currentNode && state.currentNode.type === 'boss') {
+        state.gold += 90;
+        if (state.act >= 3) {
+            showOverlay("여정 완주", "3막을 넘어 균형을 되찾았습니다. 흔들릴 수 있어도, 도움을 찾는 길을 알게 되었습니다.", () => location.reload());
+            return;
+        }
+        state.act += 1;
+        state.currentNode = null;
+        showSupportChoice();
+        return;
+    }
+    if(state.currentNode && (state.currentNode.type === 'battle' || state.currentNode.type === 'elite')) {
+        state.gold += state.currentNode.type === 'elite' ? 55 : 30;
+        if (state.currentNode.type === 'elite') {
+            showInsightReward();
+            return;
+        }
+        showCardReward();
+        return;
+    }
+    showScene('map-scene');
+    drawMap();
+}
+
+function openCenter() {
+    showOverlay("회복 거점", "전주시중독관리통합지원센터의 도움으로 호흡을 고릅니다. 덱의 [갈망] 카드를 정리하고 회복합니다.", () => {
+        let removeCount = 3;
+        let heal = 15;
+        if (state.familyHistory && state.familyHistory.key === "recovery_resilience") {
+            removeCount = 4;
+            heal = 23;
+        }
+        if (state.insights.some(ins => ins.key === "support_compass")) removeCount += 1;
+        removeCurseCards(removeCount);
+        state.hp = Math.min(state.maxHp, state.hp + heal);
+        state.turnNote = "지원받고 재정비했습니다.";
+        showScene('map-scene');
+        drawMap();
+    });
+}
+
+function openShop() {
+    if (!state.currentNode) return;
+    const shopId = `${state.act}-${state.currentNode.id}`;
+    if (!state.shopStates[shopId]) {
+        state.shopStates[shopId] = {
+            cardOffers: pickShopCardsWithTable(5).map(of => ({...of, sold: false})),
+            insightOffers: pickInsightOffersWithTable(3),
+            removeSold: false
+        };
+    }
+    renderShop(shopId);
+}
+
+function renderShop(shopId) {
+    const shop = state.shopStates[shopId];
+    showOverlay("상점", `자원: ${state.gold} | 체력: ${state.hp}/${state.maxHp} | 덱:${state.deck.length}장`, null);
+    const panel = document.getElementById('reward-panel');
+    const list = document.getElementById('reward-cards');
+    panel.style.display = 'block';
+    list.innerHTML = "";
+    document.getElementById('overlay-title').innerText = "상점";
+    document.getElementById('overlay-msg').innerText = `자원: ${state.gold} | 체력: ${state.hp}/${state.maxHp} | 덱:${state.deck.length}장 | 재입고 확률(카드): 일반 60%/희귀 30%/고급 10%`;
+    const btn = document.getElementById('overlay-btn');
+    btn.innerText = "상점 나가기";
+    btn.disabled = false;
+    btn.onclick = () => {
+        document.getElementById('overlay').style.display = 'none';
+        showScene('map-scene');
+        drawMap();
+    };
+
+    const addOfferCard = (title, desc, sold, action, rarity = null) => {
+        const div = document.createElement('div');
+        div.className = "card";
+        const rarityBadge = rarity ? `<div class="card-tag rarity-${rarity}">[${rarity === "common" ? "일반" : rarity === "uncommon" ? "희귀" : "고급"}]</div>` : "";
+        div.innerHTML = `${rarityBadge}<div class="card-name">${title}</div><div class="card-desc">${sold ? "품절" : desc}</div>`;
+        if (sold) {
+            div.classList.add('disabled');
+            list.appendChild(div);
+            return;
+        }
+        div.onclick = () => {
+            const ok = action();
+            if (!ok) return;
+            updateUI();
+            renderShop(shopId);
+        };
+        list.appendChild(div);
+    };
+
+    shop.cardOffers.forEach((of, idx) => {
+        addOfferCard(
+            `${of.card.name} (${of.price})`,
+            `[${of.card.category}] ${of.card.desc}`,
+            of.sold,
+            () => {
+                if (state.gold < of.price) return false;
+                state.gold -= of.price;
+                state.deck.push({...of.card});
+                shop.cardOffers[idx].sold = true;
+                return true;
+            },
+            of.rarity || "common"
+        );
+    });
+
+    shop.insightOffers.forEach((of, idx) => {
+        const sold = of.sold || state.insights.some(ins => ins.key === of.insight.key);
+        addOfferCard(
+            `단서: ${of.insight.name} (130)`,
+            of.insight.desc,
+            sold,
+            () => {
+                if (state.gold < 130) return false;
+                state.gold -= 130;
+                state.insights.push({...of.insight});
+                shop.insightOffers[idx].sold = true;
+                return true;
+            },
+            idx === 0 ? "common" : (idx === 1 ? "uncommon" : "rare")
+        );
+    });
+
+    addOfferCard(
+        "내 덱에서 카드 1장 버리기 (60)",
+        "원하지 않는 카드를 영구 제거합니다.",
+        shop.removeSold,
+        () => {
+            if (state.gold < 60 || state.deck.length === 0) return false;
+            openDeckRemovePanel(shopId);
+            return false;
+        }
+    );
+
+    const restock = document.createElement('div');
+    restock.className = "card";
+    restock.innerHTML = `<div class="card-name">재입고 (30)</div><div class="card-desc">품절 상품을 새 상품으로 교체합니다.</div>`;
+    restock.onclick = () => {
+        if (state.gold < 30) return;
+        state.gold -= 30;
+        state.shopStates[shopId] = {
+            cardOffers: pickShopCardsWithTable(5).map(of => ({...of, sold: false})),
+            insightOffers: pickInsightOffersWithTable(3),
+            removeSold: false
+        };
+        updateUI();
+        renderShop(shopId);
+    };
+    list.appendChild(restock);
+}
+
+function openDeckRemovePanel(shopId) {
+    const list = document.getElementById('reward-cards');
+    document.getElementById('overlay-title').innerText = "카드 버리기";
+    document.getElementById('overlay-msg').innerText = "제거할 카드를 1장 선택하세요.";
+    list.innerHTML = "";
+    const btn = document.getElementById('overlay-btn');
+    btn.innerText = "취소";
+    btn.onclick = () => renderShop(shopId);
+    state.deck.forEach((card, idx) => {
+        const div = document.createElement('div');
+        div.className = "card";
+        div.innerHTML = `<div class="card-cost">${card.cost}</div><div class="card-tag">[${card.category || "장해"}]</div><div class="card-name">${card.name}</div><div class="card-desc">${card.desc}</div>`;
+        div.onclick = () => {
+            if (state.gold < 60) return;
+            state.gold -= 60;
+            state.deck.splice(idx, 1);
+            state.shopStates[shopId].removeSold = true;
+            updateUI();
+            renderShop(shopId);
+        };
+        list.appendChild(div);
+    });
+}
+
+function gameOver() {
+    showOverlay("잠시 멈춤", "감당이 어려울 때 전문가의 도움을 받는 선택은 자연스럽고 빠른 회복의 길일 수 있습니다.", () => location.reload());
+}
+
+function showOverlay(title, msg, callback) {
+    const ov = document.getElementById('overlay');
+    document.getElementById('reward-panel').style.display = 'none';
+    ov.style.display = 'flex';
+    document.getElementById('overlay-title').innerText = title;
+    document.getElementById('overlay-msg').innerText = msg;
+    document.getElementById('overlay-btn').innerText = "계속하기";
+    document.getElementById('overlay-btn').disabled = false;
+    document.getElementById('overlay-btn').onclick = () => { ov.style.display = 'none'; if(callback) callback(); };
+}
+
+function pickRandomCards(pool, count) {
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, Math.min(count, shuffled.length)).map(c => ({...c}));
+}
+
+function pickWeightedRarity(table) {
+    const r = Math.random();
+    let acc = 0;
+    const entries = Object.entries(table);
+    for (const [key, prob] of entries) {
+        acc += prob;
+        if (r <= acc) return key;
+    }
+    return entries[entries.length - 1][0];
+}
+
+function pickShopCardsWithTable(count) {
+    const picked = [];
+    const used = new Set();
+    while (picked.length < count && used.size < SHOP_CARD_OFFERS.length) {
+        const rarity = pickWeightedRarity(SHOP_RESTOCK_TABLE.card);
+        const candidates = SHOP_CARD_OFFERS
+            .map((offer, idx) => ({offer, idx}))
+            .filter(x => x.offer.rarity === rarity && !used.has(x.idx));
+        if (candidates.length === 0) {
+            const fallback = SHOP_CARD_OFFERS
+                .map((offer, idx) => ({offer, idx}))
+                .filter(x => !used.has(x.idx));
+            if (fallback.length === 0) break;
+            const chosen = fallback[Math.floor(Math.random() * fallback.length)];
+            picked.push({...chosen.offer});
+            used.add(chosen.idx);
+            continue;
+        }
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        picked.push({...chosen.offer});
+        used.add(chosen.idx);
+    }
+    return picked;
+}
+
+function pickInsightOffersWithTable(count) {
+    const available = INSIGHT_POOL.filter(ins => !state.insights.some(my => my.key === ins.key));
+    const tiers = {
+        common: available.slice(0, 4),
+        uncommon: available.slice(4, 8),
+        rare: available.slice(8)
+    };
+    const picked = [];
+    const used = new Set();
+    while (picked.length < count && used.size < available.length) {
+        const tier = pickWeightedRarity(SHOP_RESTOCK_TABLE.insight);
+        let candidates = (tiers[tier] || []).filter(ins => !used.has(ins.key));
+        if (candidates.length === 0) candidates = available.filter(ins => !used.has(ins.key));
+        if (candidates.length === 0) break;
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        picked.push({insight: {...chosen}, sold: false});
+        used.add(chosen.key);
+    }
+    return picked;
+}
+
+function showCardReward() {
+    rewardChoices = pickRandomCards(CARD_POOL, 3);
+    selectedRewardIdx = -1;
+
+    const ov = document.getElementById('overlay');
+    const panel = document.getElementById('reward-panel');
+    const list = document.getElementById('reward-cards');
+    const btn = document.getElementById('overlay-btn');
+
+    ov.style.display = 'flex';
+    panel.style.display = 'block';
+    document.getElementById('overlay-title').innerText = state.currentNode.type === 'elite' ? "엘리트 제압!" : "전투 승리!";
+    document.getElementById('overlay-msg').innerText = "다음 장면을 버틸 힘을 하나 선택하세요.";
+    btn.innerText = "선택 완료";
+    btn.disabled = true;
+    list.innerHTML = "";
+
+    rewardChoices.forEach((card, idx) => {
+        const div = document.createElement('div');
+        div.className = "card";
+        div.innerHTML = `<div class="card-cost">${card.cost}</div><div class="card-tag">[${card.category}]</div><div class="card-name">${card.name}</div><div class="card-desc">${card.desc}</div>`;
+        div.onclick = () => {
+            selectedRewardIdx = idx;
+            [...list.children].forEach(el => el.classList.remove('selected'));
+            div.classList.add('selected');
+            btn.disabled = false;
+        };
+        list.appendChild(div);
+    });
+
+    btn.onclick = () => {
+        if (selectedRewardIdx < 0) return;
+        state.deck.push({...rewardChoices[selectedRewardIdx]});
+        ov.style.display = 'none';
+        showScene('map-scene');
+        drawMap();
+    };
+}
+
+function showInsightReward() {
+    rewardChoices = pickRandomCards(INSIGHT_POOL.filter(ins => !state.insights.some(my => my.key === ins.key)), 3);
+    if (rewardChoices.length === 0) {
+        showCardReward();
+        return;
+    }
+    selectedRewardIdx = -1;
+    const ov = document.getElementById('overlay');
+    const panel = document.getElementById('reward-panel');
+    const list = document.getElementById('reward-cards');
+    const btn = document.getElementById('overlay-btn');
+    ov.style.display = 'flex';
+    panel.style.display = 'block';
+    document.getElementById('overlay-title').innerText = "엘리트 제압! 단서 획득";
+    document.getElementById('overlay-msg').innerText = "지속 효과를 주는 단서 1개를 선택하세요.";
+    btn.innerText = "단서 확정";
+    btn.disabled = true;
+    list.innerHTML = "";
+    rewardChoices.forEach((ins, idx) => {
+        const div = document.createElement('div');
+        div.className = "card";
+        div.innerHTML = `<div class="card-tag">[단서]</div><div class="card-name">${ins.name}</div><div class="card-desc">${ins.desc}</div>`;
+        div.onclick = () => {
+            selectedRewardIdx = idx;
+            [...list.children].forEach(el => el.classList.remove('selected'));
+            div.classList.add('selected');
+            btn.disabled = false;
+        };
+        list.appendChild(div);
+    });
+    btn.onclick = () => {
+        if (selectedRewardIdx < 0) return;
+        state.insights.push({...rewardChoices[selectedRewardIdx]});
+        ov.style.display = 'none';
+        showScene('map-scene');
+        updateUI();
+        drawMap();
+    };
+}
+
+function removeCurseCards(maxRemove) {
+    let removed = 0;
+    const cleanse = (pile) => pile.filter(card => {
+        if (card.isCurse && removed < maxRemove) {
+            removed++;
+            return false;
+        }
+        return true;
+    });
+    state.hand = cleanse(state.hand);
+    state.deck = cleanse(state.deck);
+    state.grave = cleanse(state.grave);
+}
+
+function getStarterDeck() {
+    return [
+        {...CARD_POOL[0]}, {...CARD_POOL[0]}, {...CARD_POOL[2]}, {...CARD_POOL[2]}, {...CARD_POOL[10]}
+    ];
+}
+
+function resetRunState() {
+    state.hp = 70;
+    state.maxHp = 70;
+    state.shield = 0;
+    state.energy = 3;
+    state.floor = 0;
+    state.act = 1;
+    state.gold = 99;
+    state.deck = getStarterDeck();
+    state.hand = [];
+    state.grave = [];
+    state.weak = 0;
+    state.focus = 0;
+    state.enemies = [];
+    state.enemy = null;
+    state.map = [];
+    state.currentNode = null;
+    state.turnNote = "";
+    state.firstRiskDiscountUsed = false;
+    state.insights = [];
+    state.companion = null;
+    state.turnCount = 0;
+    state.pendingExtraDraw = 0;
+    state.safeContactUsed = false;
+    state.restartUsed = false;
+    state.selectedEnemyIdx = 0;
+    state.shopStates = {};
+}
+
+function startPrologue() {
+    prologueIndex = 0;
+    showScene('prologue-scene');
+    document.getElementById('prologue-text').innerText = PROLOGUE_LINES[prologueIndex];
+    document.getElementById('prologue-next-btn').innerText = "다음";
+}
+
+function advancePrologue() {
+    prologueIndex++;
+    if (prologueIndex >= PROLOGUE_LINES.length) {
+        showFamilyHistoryChoice();
+        return;
+    }
+    document.getElementById('prologue-text').innerText = PROLOGUE_LINES[prologueIndex];
+    if (prologueIndex === PROLOGUE_LINES.length - 1) document.getElementById('prologue-next-btn').innerText = "선택하러 가기";
+}
+
+function showFamilyHistoryChoice() {
+    const grid = document.getElementById('heritage-grid');
+    grid.innerHTML = "";
+    document.querySelector('#heritage-scene h2').innerText = "가족력을 선택하세요";
+    document.querySelector('#heritage-scene p').innerText = "좋은 점과 어려움이 함께 옵니다. 어느 면을 감당할지 선택하세요.";
+    FAMILY_HISTORY_OPTIONS.forEach(option => {
+        const card = document.createElement('div');
+        card.className = "heritage-card";
+        card.innerHTML = `<div class="heritage-title">${option.name}</div><div class="heritage-good">강점: ${option.good}</div><div class="heritage-bad">부담: ${option.bad}</div>`;
+        card.onclick = () => beginAdventure(option.key);
+        grid.appendChild(card);
+    });
+    showScene('heritage-scene');
+}
+
+function beginAdventure(familyKey) {
+    const trait = FAMILY_HISTORY_OPTIONS.find(opt => opt.key === familyKey);
+    resetRunState();
+    state.familyHistory = trait || null;
+    if (state.familyHistory && state.familyHistory.apply) state.familyHistory.apply(state);
+    document.getElementById('stage-header').classList.remove('hidden');
+    initMap();
+    showScene('map-scene');
+    updateUI();
+}
+
+function showSupportChoice() {
+    supportChoices = pickRandomCards(SUPPORT_COMPANIONS, 3);
+    const grid = document.getElementById('heritage-grid');
+    grid.innerHTML = "";
+    document.querySelector('#heritage-scene h2').innerText = "지지체계를 선택하세요";
+    document.querySelector('#heritage-scene p').innerText = "2막/3막부터 함께할 지원 동행을 고르세요.";
+    supportChoices.forEach(option => {
+        const card = document.createElement('div');
+        card.className = "heritage-card";
+        card.innerHTML = `<div class="heritage-title">${option.name}</div><div class="heritage-good">효과: ${option.desc}</div><div class="heritage-bad">동행은 막 시작 시 1명만 유지됩니다.</div>`;
+        card.onclick = () => beginNextAct(option.key);
+        grid.appendChild(card);
+    });
+    showScene('heritage-scene');
+}
+
+function beginNextAct(companionKey) {
+    const comp = SUPPORT_COMPANIONS.find(c => c.key === companionKey);
+    state.companion = comp || null;
+    state.currentNode = null;
+    state.floor = 0;
+    state.map = [];
+    state.hp = Math.min(state.maxHp, state.hp + 20);
+    initMap();
+    showScene('map-scene');
+    updateUI();
+}
+
+function showCreatorInfo() {
+    showOverlay(
+        "제작자",
+        "전주시중독관리통합지원센터 예방콘텐츠 개발팀\n기획 의도: 낙인을 줄이고, 도움 요청을 자연스러운 선택으로 느끼도록.",
+        null
+    );
+}
+
+function fitGameViewport() {
+    const game = document.getElementById('game-container');
+    const baseW = 1024;
+    const baseH = 768;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const scale = Math.min(vw / baseW, vh / baseH);
+    game.style.transform = `scale(${Math.max(0.5, scale)})`;
+}
+
+// DOM 로드 완료 후 게임 시작
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('start-btn').onclick = startPrologue;
+    document.getElementById('creator-btn').onclick = showCreatorInfo;
+    document.getElementById('prologue-next-btn').onclick = advancePrologue;
+    document.getElementById('vision-range').onchange = (e) => {
+        state.mapVisionRange = Number(e.target.value);
+        drawMap();
+    };
+    document.addEventListener('keydown', (e) => {
+        if (e.key >= '1' && e.key <= '9') {
+            const idx = Number(e.key) - 1;
+            if (state.enemies && state.enemies[idx] && state.enemies[idx].hp > 0) {
+                state.selectedEnemyIdx = idx;
+                targetMode = "manual";
+                updateUI();
+            }
+        }
+    });
+    document.addEventListener('dblclick', (e) => e.preventDefault());
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 300) e.preventDefault();
+        lastTouchEnd = now;
+    }, { passive: false });
+    document.getElementById('vision-range').value = String(state.mapVisionRange);
+    fitGameViewport();
+    window.addEventListener('resize', fitGameViewport);
+    window.addEventListener('orientationchange', fitGameViewport);
+    showScene('title-scene');
+});
+</script>
+</body>
+</html>
